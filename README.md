@@ -2,119 +2,95 @@
 
 Бэкенд-сервис проекта Smart Ring (учебный проект БГТУ).
 
-**Стек:** Java 21, Spring Boot, Maven, Docker.
+**Стек:** Java 21, Spring Boot, Maven, MySQL 8.4, Flyway, Docker.
 
-В проекте два способа запуска:
+## Локальный запуск
 
-- **Локальная разработка**: для повседневной работы, запуск из IntelliJ IDEA.
-- **Запуск через Docker**: так приложение работает на сервере.
+### 1. Откройте проект
 
----
-
-## Локальная разработка (первый запуск)
-
-### Шаг 1. Установите IntelliJ IDEA
-
-https://www.jetbrains.com/idea/download
-
-### Шаг 2. Склонируйте репозиторий и откройте его в IDEA
+Установите [IntelliJ IDEA](https://www.jetbrains.com/idea/download) и [Docker Desktop](https://www.docker.com/products/docker-desktop/). Если репозиторий ещё не скачан, выполните:
 
 ```bash
 git clone https://github.com/smart-ring-bstu/backend.git
+cd backend
 ```
 
-В IDEA: **File → Open**, выберите папку `backend`. Зависимости Maven подтянутся автоматически.
+В IDEA выберите **File → Open** и откройте папку `backend`. В **File → Project Structure → Project → SDK** выберите JDK 21. Если его нет в списке, используйте **Add SDK → Download JDK**.
 
-### Шаг 3. Выберите JDK 21
+### 2. Запустите MySQL
 
-**File → Project Structure → Project → SDK**: Java 21. Если его нет в списке, нажмите **Add SDK → Download JDK**.
+Создайте файл `.env` рядом с `compose.yaml` и задайте пароли для локальной базы:
 
-### Шаг 4. Запустите приложение
-
-Откройте класс `SmartRingApplication` и запустите его (зелёный треугольник).
-
-Ожидаемый результат: в окне **Run** появилась строка вида:
-
-```
-Started SmartRingApplication in 1.3 seconds
+```dotenv
+MYSQL_PASSWORD=your_local_password
+MYSQL_ROOT_PASSWORD=your_local_root_password
 ```
 
-### Шаг 5. Проверьте результат
+Подставьте свои значения. Файл `.env` с паролями храните локально.
 
-Откройте в браузере http://localhost:8080/actuator/health
+Из корня репозитория запустите:
 
-Ожидаемый результат:
-
-```json
-{"groups":["liveness","readiness"],"status":"UP"}
+```bash
+docker compose up -d mysql
+docker compose ps
+docker compose logs -f mysql
 ```
 
----
+Дождитесь сообщения `ready for connections` для порта `3306` в журнале MySQL. Нажмите Ctrl+C, чтобы выйти из просмотра журнала. Spring на компьютере подключается через порт `3307`. Данные сохраняются в томе Docker между перезапусками. MySQL создаёт базу и пользователя по переменным Compose при первой инициализации тома.
+
+### 3. Запустите Spring Boot
+
+Откройте **Run → Edit Configurations → SmartRingApplication** и добавьте в **Environment variables**:
+
+| Переменная | Значение |
+|---|---|
+| `DB_URL` | `jdbc:mysql://127.0.0.1:3307/auring_web` |
+| `DB_USER` | `auring` |
+| `DB_PASSWORD` | Значение `MYSQL_PASSWORD` из `.env` |
+
+Запустите класс `SmartRingApplication` зелёным треугольником. Flyway применит миграции из `src/main/resources/db/migration` при старте. Первая миграция создаёт таблицы `ring_variants` и `rings`. Об успешном запуске сообщает строка `Started SmartRingApplication`.
+
+### 4. Проверьте API
+
+| Запрос | Ожидаемый результат |
+|---|---|
+| [GET /actuator/health](http://localhost:8080/actuator/health) | В ответе есть `"status":"UP"`. |
+| [GET /api/v1/catalog](http://localhost:8080/api/v1/catalog) | Список вариантов колец с количеством доступных экземпляров `availableQuantity`. На свежей базе список пустой (`[]`). |
 
 ## Проверка кода перед pull request
 
-Чтобы запустить тесты и линтер PMD локально, выполните из корня проекта:
+Запустите локальную MySQL и задайте те же три переменные в терминале, из которого запускаете Maven. Переменные конфигурации запуска IDEA действуют при запуске приложения из этой конфигурации.
 
-```bash
-./mvnw verify
+Пример для PowerShell:
+
+```powershell
+$env:DB_URL = "jdbc:mysql://127.0.0.1:3307/auring_web"
+$env:DB_USER = "auring"
+$env:DB_PASSWORD = "your_local_password"
+.\mvnw.cmd verify
 ```
 
-В Windows используйте `mvnw.cmd verify`. PMD проверяет Java-код приложения и тестов по правилам из [config/pmd.xml](config/pmd.xml). Например, он укажет на пустой `catch`, неиспользуемую переменную или метод со слишком сложным ветвлением.
+На Linux и macOS задайте переменные с помощью `export` и выполните `./mvnw verify`. Проверка запускает тесты и анализ PMD по правилам из [config/pmd.xml](config/pmd.xml).
 
-В pull request в `develop` и `main` эту команду запускает проверка **build**. Замечания PMD отображаются как предупреждения в **Checks** и у изменённых строк в **Files changed**. С такими предупреждениями проверка проходит и PR можно сливать, если остальные требования выполнены.
+В pull request в `develop` и `main` проверка **build** запускает `./mvnw -B verify` с отдельной тестовой MySQL. Замечания PMD отображаются как предупреждения в **Checks** и у изменённых строк в **Files changed**.
 
----
+## Запуск бэкенда в Docker
 
-## Запуск через Docker (как на сервере)
-
-Команды выполняются в корне репозитория, там, где лежит `Dockerfile`. Их можно вводить в терминале IDEA (вкладка **Terminal**).
-
-### Шаг 1. Установите Docker и проверьте установку
-
-Docker Desktop: https://www.docker.com/products/docker-desktop/
-
-```bash
-docker --version
-```
-
-Ожидаемый результат: версия Docker.
-
-```
-Docker version 28.0.1, build 068a01e
-```
-
-### Шаг 2. Соберите образ
+Из корня репозитория соберите образ:
 
 ```bash
 docker build -t backend:local .
 ```
 
-Первая сборка занимает около 3 минут: скачиваются базовые образы и зависимости Maven.
+При запуске контейнера задайте `DB_URL`, `DB_USER` и `DB_PASSWORD` и подключите его к сети, из которой доступна MySQL. Если оба контейнера подключены к сети из `compose.yaml`, JDBC-адрес будет `jdbc:mysql://mysql:3306/auring_web`.
 
-Ожидаемый результат: сборка завершается без `ERROR`, в конце есть строка:
+Пример для PowerShell. Сначала запустите MySQL и дождитесь её готовности по шагу 2. Если приложение уже запущено в IDEA, остановите его, чтобы освободить порт `8080`.
 
-```
-=> => naming to docker.io/library/backend:local
-```
-
-### Шаг 3. Запустите контейнер
-
-```bash
-docker run --rm -p 8080:8080 backend:local
+```powershell
+$mysqlContainer = docker compose ps -q mysql
+$mysqlNetwork = docker inspect --format '{{range $name, $network := .NetworkSettings.Networks}}{{$name}}{{end}}' $mysqlContainer
+$env:DB_PASSWORD = "your_local_password"
+docker run --rm --network $mysqlNetwork -p 127.0.0.1:8080:8080 -e DB_URL=jdbc:mysql://mysql:3306/auring_web -e DB_USER=auring -e DB_PASSWORD backend:local
 ```
 
-Ожидаемый результат: в терминале логи Spring Boot, среди них строка:
-
-```
-Started SmartRingApplication in 1.3 seconds
-```
-
-### Шаг 4. Проверьте результат
-
-Откройте в браузере http://localhost:8080/actuator/health
-
-Ожидаемый результат:
-
-```json
-{"groups":["liveness","readiness"],"status":"UP"}
-```
+Вместо `your_local_password` укажите значение `MYSQL_PASSWORD` из `.env`. После запуска проверьте те же адреса API на `localhost:8080`.
