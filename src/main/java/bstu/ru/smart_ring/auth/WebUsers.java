@@ -1,0 +1,44 @@
+package bstu.ru.smart_ring.auth;
+
+import java.util.Optional;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class WebUsers {
+
+    private final JdbcClient jdbc;
+
+    public WebUsers(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Optional<Account> find(String email) {
+        return jdbc.sql("""
+                SELECT id, name, email, password_hash
+                FROM users
+                WHERE email = :email
+                """)
+                .param("email", email)
+                .query((row, index) -> new Account(
+                        row.getLong("id"),
+                        row.getString("name"),
+                        row.getString("email"),
+                        row.getString("password_hash")))
+                .optional();
+    }
+
+    public void insert(String name, String email, String passwordHash) {
+        jdbc.sql("""
+                INSERT INTO users (name, email, password_hash)
+                VALUES (:name, :email, :passwordHash)
+                """)
+                .param("name", name)
+                .param("email", email)
+                .param("passwordHash", passwordHash)
+                .update();
+    }
+
+    record Account(long id, String name, String email, String passwordHash) {}
+}
