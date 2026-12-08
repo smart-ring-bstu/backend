@@ -1,7 +1,5 @@
 # AURING — Backend
 
-<img src="docs/auring-logo.jpg" alt="Логотип AURING" width="104">
-
 Бэкенд-сервис проекта AURING (учебный проект БГТУ).
 
 **Стек:** Java 21, Spring Boot, Maven, MySQL 8.4, Flyway, Docker.
