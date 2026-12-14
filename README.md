@@ -1,6 +1,6 @@
-# Smart Ring — Backend
+# AURING — Backend
 
-Бэкенд-сервис проекта Smart Ring (учебный проект БГТУ).
+Бэкенд-сервис проекта AURING (учебный проект БГТУ).
 
 **Стек:** Java 21, Spring Boot, Maven, MySQL 8.4, Flyway, Docker.
 
