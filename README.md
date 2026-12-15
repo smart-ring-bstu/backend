@@ -55,7 +55,18 @@ docker compose logs -f mysql
 | Запрос | Ожидаемый результат |
 |---|---|
 | [GET /actuator/health](http://localhost:8080/actuator/health) | В ответе есть `"status":"UP"`. |
-| [GET /api/v1/catalog](http://localhost:8080/api/v1/catalog) | Список вариантов колец с количеством доступных экземпляров `availableQuantity`. На свежей базе список пустой (`[]`). |
+| [GET /api/v1/catalog](http://localhost:8080/api/v1/catalog) | Список вариантов колец с ценой `price` и количеством доступных экземпляров `availableQuantity`. На свежей базе список пустой (`[]`). |
+
+После применения миграции V3 загрузите демонстрационные экземпляры в локальный склад. По запросу `mysql` введите `MYSQL_PASSWORD` из `.env`.
+
+```bash
+docker compose cp scripts/seed-local-stock.sql mysql:/tmp/seed-local-stock.sql
+docker compose exec mysql mysql -u auring -p auring_web -e "source /tmp/seed-local-stock.sql"
+```
+
+Скрипт добавляет по два экземпляра для размеров 6–12 в каждом из четырёх цветов. При повторном запуске сохраняются цены существующих вариантов и текущий статус каждого экземпляра.
+
+[Контракт корзины и заказов с примерами JSON](docs/cart-orders-api.md).
 
 ## Проверка кода перед pull request
 

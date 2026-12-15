@@ -2,8 +2,10 @@ package bstu.ru.smart_ring.auth;
 
 import java.util.Optional;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.web.server.ResponseStatusException;
 
 @Repository
 public class WebUsers {
@@ -27,6 +29,14 @@ public class WebUsers {
                         row.getString("email"),
                         row.getString("password_hash")))
                 .optional();
+    }
+
+    public long requireId(String email) {
+        return jdbc.sql("SELECT id FROM users WHERE email = :email")
+                .param("email", email)
+                .query(Long.class)
+                .optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
     public void insert(String name, String email, String passwordHash) {
