@@ -54,7 +54,8 @@ public class WebSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET,
-                                "/api/v1/catalog", "/actuator/health", "/api/auth/csrf").permitAll()
+                                "/api/v1/catalog", "/api/v1/blog", "/api/v1/blog/**",
+                                "/actuator/health", "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth/login", "/api/auth/register").permitAll()
                         .anyRequest().authenticated())
