@@ -6,9 +6,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -48,7 +50,7 @@ public class WebSecurityConfig {
 
     @Bean
     SecurityFilterChain webSecurity(
-            HttpSecurity http, SecurityContextRepository contexts) throws Exception {
+            HttpSecurity http, SecurityContextRepository contexts, WebUsers users) throws Exception {
         return http
                 .securityContext(config -> config.securityContextRepository(contexts))
                 .authorizeHttpRequests(auth -> auth
@@ -56,6 +58,17 @@ public class WebSecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/catalog", "/api/v1/blog", "/api/v1/blog/**",
                                 "/actuator/health", "/api/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/v1/blog", "/api/v1/blog/**").permitAll()
+                        .requestMatchers("/api/v1/blog", "/api/v1/blog/**")
+                        .access((authentication, request) -> {
+                            var currentUser = authentication.get();
+                            return new AuthorizationDecision(
+                                    currentUser.isAuthenticated()
+                                    && !(currentUser instanceof AnonymousAuthenticationToken)
+                                    && users.find(currentUser.getName())
+                                            .filter(account -> account.role() == WebUsers.Role.DEVELOPER)
+                                            .isPresent());
+                        })
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth/login", "/api/auth/register").permitAll()
                         .anyRequest().authenticated())

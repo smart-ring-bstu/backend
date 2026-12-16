@@ -66,13 +66,13 @@ public class BlogPostRepository {
         return findById(key.longValue()).orElseThrow();
     }
 
-    public Optional<BlogPost> update(long id, long authorId, BlogPostRequest data) {
-        int changed = jdbc.sql("""
+    public Optional<BlogPost> update(long id, BlogPostRequest data) {
+        jdbc.sql("""
                 UPDATE blog_posts
-                SET author_id = :authorId, title = :title, category = :category, summary = :summary,
+                SET title = :title, category = :category, summary = :summary,
                     content = :content, cover_style = :coverStyle,
                     updated_at = UTC_TIMESTAMP(6)
-                WHERE id = :id AND (author_id = :authorId OR author_id IS NULL)
+                WHERE id = :id
                 """)
                 .param("title", data.title().strip())
                 .param("category", data.category().strip())
@@ -80,16 +80,14 @@ public class BlogPostRepository {
                 .param("content", data.content().strip())
                 .param("coverStyle", data.coverStyle())
                 .param("id", id)
-                .param("authorId", authorId)
                 .update();
 
-        return changed == 0 ? Optional.empty() : findById(id);
+        return findById(id);
     }
 
-    public boolean delete(long id, long authorId) {
-        return jdbc.sql("DELETE FROM blog_posts WHERE id = :id AND (author_id = :authorId OR author_id IS NULL)")
+    public boolean delete(long id) {
+        return jdbc.sql("DELETE FROM blog_posts WHERE id = :id")
                 .param("id", id)
-                .param("authorId", authorId)
                 .update() > 0;
     }
 

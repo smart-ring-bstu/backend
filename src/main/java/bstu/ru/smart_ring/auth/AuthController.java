@@ -106,7 +106,7 @@ public class AuthController {
     private AuthResponse profile(String email) {
         var account = users.find(email).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        return new AuthResponse(new UserProfile(account.id(), account.name(), account.email()));
+        return new AuthResponse(new UserProfile(account.id(), account.name(), account.email(), account.role()));
     }
 
     private static String normalizeEmail(String email) {
@@ -122,7 +122,7 @@ public class AuthController {
             @NotBlank @Email @Size(max = 254) String email,
             @NotBlank @Size(max = 128) String password) {}
 
-    public record UserProfile(long id, String name, String email) {}
+    public record UserProfile(long id, String name, String email, WebUsers.Role role) {}
 
     public record AuthResponse(UserProfile user) {}
 
