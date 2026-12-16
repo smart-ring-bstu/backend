@@ -18,7 +18,7 @@ public class WebUsers {
 
     public Optional<Account> find(String email) {
         return jdbc.sql("""
-                SELECT id, name, email, password_hash
+                SELECT id, name, email, password_hash, account_role
                 FROM users
                 WHERE email = :email
                 """)
@@ -27,7 +27,8 @@ public class WebUsers {
                         row.getLong("id"),
                         row.getString("name"),
                         row.getString("email"),
-                        row.getString("password_hash")))
+                        row.getString("password_hash"),
+                        Role.valueOf(row.getString("account_role"))))
                 .optional();
     }
 
@@ -50,5 +51,10 @@ public class WebUsers {
                 .update();
     }
 
-    record Account(long id, String name, String email, String passwordHash) {}
+    public enum Role {
+        USER,
+        DEVELOPER
+    }
+
+    record Account(long id, String name, String email, String passwordHash, Role role) {}
 }

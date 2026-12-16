@@ -47,15 +47,14 @@ public class BlogController {
 
     @PutMapping("/{id}")
     public BlogPost update(
-            Authentication currentUser,
             @PathVariable @Positive long id,
             @Valid @RequestBody BlogPostRequest data) {
-        return blog.update(id, users.requireId(currentUser.getName()), data);
+        return blog.update(id, data);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(Authentication currentUser, @PathVariable @Positive long id) {
-        blog.delete(id, users.requireId(currentUser.getName()));
+    public void delete(@PathVariable @Positive long id) {
+        blog.delete(id);
     }
 }
