@@ -4,7 +4,6 @@ import java.util.List;
 
 import bstu.ru.smart_ring.auth.WebUsers;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -53,7 +52,8 @@ public class ShopController {
     @PostMapping("/orders")
     @ResponseStatus(HttpStatus.CREATED)
     public Order checkout(Authentication currentUser, @Valid @RequestBody CheckoutRequest data) {
-        return shop.checkout(users.requireId(currentUser.getName()), data.contact(), data.deliveryAddress());
+        return shop.checkout(users.requireId(currentUser.getName()),
+                data.contact().toOrderContact(), data.deliveryAddress().toOrderAddress());
     }
 
     @GetMapping("/orders/me")
@@ -67,8 +67,4 @@ public class ShopController {
     }
 
     public record QuantityRequest(@Positive int quantity) {}
-
-    public record CheckoutRequest(
-            @NotNull @Valid Order.Contact contact,
-            @NotNull @Valid Order.DeliveryAddress deliveryAddress) {}
 }

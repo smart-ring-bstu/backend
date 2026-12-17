@@ -1,18 +1,18 @@
 package bstu.ru.smart_ring.auth;
 
-import java.util.Locale;
+import bstu.ru.smart_ring.validation.InputRules;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,16 +35,19 @@ public class AuthController {
     private final PasswordEncoder passwords;
     private final AuthenticationManager authentication;
     private final SecurityContextRepository contexts;
+    private final LoginAttempts loginAttempts;
 
     public AuthController(
             WebUsers users,
             PasswordEncoder passwords,
             AuthenticationManager authentication,
-            SecurityContextRepository contexts) {
+            SecurityContextRepository contexts,
+            LoginAttempts loginAttempts) {
         this.users = users;
         this.passwords = passwords;
         this.authentication = authentication;
         this.contexts = contexts;
+        this.loginAttempts = loginAttempts;
     }
 
     @GetMapping("/csrf")
@@ -58,13 +61,14 @@ public class AuthController {
             @Valid @RequestBody RegisterRequest data,
             HttpServletRequest request,
             HttpServletResponse response) {
-        String email = normalizeEmail(data.email());
         try {
-            users.insert(data.name().strip(), email, passwords.encode(data.password()));
+            users.insert(data.name(), data.email(), passwords.encode(data.password()));
         } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
         }
-        return signIn(email, data.password(), request, response);
+        var signedIn = authentication.authenticate(
+                UsernamePasswordAuthenticationToken.unauthenticated(data.email(), data.password()));
+        return saveSession(signedIn, request, response);
     }
 
     @PostMapping("/login")
@@ -72,7 +76,8 @@ public class AuthController {
             @Valid @RequestBody LoginRequest data,
             HttpServletRequest request,
             HttpServletResponse response) {
-        return signIn(normalizeEmail(data.email()), data.password(), request, response);
+        var signedIn = loginAttempts.authenticate(data.email(), request.getRemoteAddr(), data.password());
+        return saveSession(signedIn, request, response);
     }
 
     @GetMapping("/me")
@@ -80,16 +85,8 @@ public class AuthController {
         return profile(currentUser.getName());
     }
 
-    private AuthResponse signIn(
-            String email, String password, HttpServletRequest request, HttpServletResponse response) {
-        Authentication signedIn;
-        try {
-            signedIn = authentication.authenticate(
-                    UsernamePasswordAuthenticationToken.unauthenticated(email, password));
-        } catch (BadCredentialsException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
-        }
-
+    private AuthResponse saveSession(
+            Authentication signedIn, HttpServletRequest request, HttpServletResponse response) {
         AuthResponse result = profile(signedIn.getName());
         var previousSession = request.getSession(false);
         if (previousSession != null) {
@@ -109,18 +106,35 @@ public class AuthController {
         return new AuthResponse(new UserProfile(account.id(), account.name(), account.email(), account.role()));
     }
 
-    private static String normalizeEmail(String email) {
-        return email.strip().toLowerCase(Locale.ROOT);
+    public record RegisterRequest(
+            @NotBlank(message = "Введите имя")
+            @Size(max = InputRules.NAME_LENGTH, message = "Имя — не длиннее {max} символов") String name,
+            @NotBlank(message = "Введите email")
+            @Pattern(regexp = InputRules.EMAIL, message = "Некорректный email")
+            @Size(max = InputRules.EMAIL_LENGTH, message = "Email — не длиннее {max} символов") String email,
+            @NotNull(message = "Введите пароль")
+            @Pattern(regexp = InputRules.NON_BLANK, message = "Введите пароль")
+            @Size(max = InputRules.PASSWORD_LENGTH, message = "Пароль — не длиннее {max} символов")
+            @Size(min = InputRules.MIN_PASSWORD_LENGTH, message = "Пароль — не короче {min} символов")
+            String password) {
+        public RegisterRequest {
+            name = InputRules.trim(name);
+            email = InputRules.normalizeEmail(email);
+        }
     }
 
-    public record RegisterRequest(
-            @NotBlank @Size(max = 100) String name,
-            @NotBlank @Email @Size(max = 254) String email,
-            @NotBlank @Size(min = 15, max = 128) String password) {}
-
     public record LoginRequest(
-            @NotBlank @Email @Size(max = 254) String email,
-            @NotBlank @Size(max = 128) String password) {}
+            @NotBlank(message = "Введите email")
+            @Pattern(regexp = InputRules.EMAIL, message = "Некорректный email")
+            @Size(max = InputRules.EMAIL_LENGTH, message = "Email — не длиннее {max} символов") String email,
+            @NotNull(message = "Введите пароль")
+            @Pattern(regexp = InputRules.NON_BLANK, message = "Введите пароль")
+            @Size(max = InputRules.PASSWORD_LENGTH, message = "Пароль — не длиннее {max} символов")
+            String password) {
+        public LoginRequest {
+            email = InputRules.normalizeEmail(email);
+        }
+    }
 
     public record UserProfile(long id, String name, String email, WebUsers.Role role) {}
 
