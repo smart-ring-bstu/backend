@@ -1,5 +1,7 @@
 package bstu.ru.smart_ring.auth;
 
+import java.time.InstantSource;
+
 import jakarta.servlet.DispatcherType;
 
 import org.springframework.context.annotation.Bean;
@@ -12,6 +14,7 @@ import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
@@ -24,6 +27,11 @@ import org.springframework.security.web.context.SecurityContextRepository;
 
 @Configuration
 public class WebSecurityConfig {
+
+    @Bean
+    InstantSource loginClock() {
+        return InstantSource.system();
+    }
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -59,18 +67,10 @@ public class WebSecurityConfig {
                                 "/api/v1/catalog", "/api/v1/blog", "/api/v1/blog/**",
                                 "/actuator/health", "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/api/v1/blog", "/api/v1/blog/**").permitAll()
-                        .requestMatchers("/api/v1/blog", "/api/v1/blog/**")
-                        .access((authentication, request) -> {
-                            var currentUser = authentication.get();
-                            return new AuthorizationDecision(
-                                    currentUser.isAuthenticated()
-                                    && !(currentUser instanceof AnonymousAuthenticationToken)
-                                    && users.find(currentUser.getName())
-                                            .filter(account -> account.role() == WebUsers.Role.DEVELOPER)
-                                            .isPresent());
-                        })
-                        .requestMatchers(HttpMethod.POST,
+                        .requestMatchers(HttpMethod.POST, "/api/v1/feedback",
                                 "/api/auth/login", "/api/auth/register").permitAll()
+                        .requestMatchers("/api/v1/blog", "/api/v1/blog/**", "/api/v1/feedback")
+                        .access((authentication, request) -> developer(authentication.get(), users))
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
@@ -79,5 +79,14 @@ public class WebSecurityConfig {
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(
                                 HttpStatus.NO_CONTENT)))
                 .build();
+    }
+
+    private AuthorizationDecision developer(Authentication currentUser, WebUsers users) {
+        return new AuthorizationDecision(
+                currentUser.isAuthenticated()
+                && !(currentUser instanceof AnonymousAuthenticationToken)
+                && users.find(currentUser.getName())
+                        .filter(account -> account.role() == WebUsers.Role.DEVELOPER)
+                        .isPresent());
     }
 }
